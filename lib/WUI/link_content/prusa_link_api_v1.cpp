@@ -9,6 +9,7 @@
 #include "../nhttp/status_renderer.h"
 #include "../wui_api.h"
 #include "prusa_api_helpers.hpp"
+#include "../nhttp/temperature_command.h"
 
 #include <marlin_client.hpp>
 #include <common/path_utils.h>
@@ -164,6 +165,13 @@ Selector::Accepted PrusaLinkApiV1::accept(const RequestParser &parser, handler::
             id = nullopt;
         }
         get_only(SendJson(StatusRenderer(id), parser.can_keep_alive()), parser, out);
+        return Accepted::Accepted;
+    } else if (suffix == "temperature") {
+        if (parser.method == Method::Put && parser.content_length.has_value()) {
+            out.next = TemperatureCommand(*parser.content_length, parser.can_keep_alive(), parser.accepts_json, TemperatureCommand::Schema::V1);
+        } else {
+            out.next = StatusPage(Status::MethodNotAllowed, StatusPage::CloseHandling::ErrorClose, parser.accepts_json);
+        }
         return Accepted::Accepted;
     } else if (suffix == "transfer") {
         if (auto status = Monitor::instance.status(); status.has_value()) {

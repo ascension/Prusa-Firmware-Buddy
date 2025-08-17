@@ -8,6 +8,7 @@
 #include "../nhttp/send_json.h"
 #include "../wui_api.h"
 #include "prusa_api_helpers.hpp"
+#include "../nhttp/temperature_command.h"
 
 #include <transfers/monitor.hpp>
 #include <transfers/changed_path.hpp>
@@ -116,6 +117,20 @@ Selector::Accepted PrusaLinkApiOcto::accept(const RequestParser &parser, Step &o
         }
     } else if (suffix == "printer") {
         get_only(SendJson(EmptyRenderer(get_printer), parser.can_keep_alive()), parser, out);
+        return Accepted::Accepted;
+    } else if (suffix == "printer/tool") {
+        if (parser.method == Method::Post && parser.content_length.has_value()) {
+            out.next = TemperatureCommand(*parser.content_length, parser.can_keep_alive(), parser.accepts_json, TemperatureCommand::Schema::OctoTool);
+        } else {
+            out.next = StatusPage(Status::MethodNotAllowed, StatusPage::CloseHandling::ErrorClose, parser.accepts_json);
+        }
+        return Accepted::Accepted;
+    } else if (suffix == "printer/bed") {
+        if (parser.method == Method::Post && parser.content_length.has_value()) {
+            out.next = TemperatureCommand(*parser.content_length, parser.can_keep_alive(), parser.accepts_json, TemperatureCommand::Schema::OctoBed);
+        } else {
+            out.next = StatusPage(Status::MethodNotAllowed, StatusPage::CloseHandling::ErrorClose, parser.accepts_json);
+        }
         return Accepted::Accepted;
     } else if (suffix == "download" || suffix == "transfer") {
         if (auto status = transfers::Monitor::instance.status(); status.has_value()) {
